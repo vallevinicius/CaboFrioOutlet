@@ -1,4 +1,4 @@
-import { escapeHtml } from './order-email.js';
+import { emailButton, emailLabel, emailLayout, escapeHtml, formatPhoneBR, whatsappUrl } from './email-layout.js';
 import type { QuoteInput } from '../utils/wholesale.js';
 import type { QuoteLine } from '../utils/wholesale-pricing.js';
 
@@ -18,7 +18,7 @@ function formatCnpj(d: string): string {
 /** `categoryLabels`: key → nome da categoria (do banco); sem nome, mostra a key. */
 export function buildWholesaleQuoteEmail(
   q: QuoteInput,
-  opts: { storeName: string; adminUrl: string; categoryLabels?: Record<string, string> },
+  opts: { storeName: string; baseUrl: string; categoryLabels?: Record<string, string> },
   extras?: QuoteExtras,
 ) {
   const lines = extras?.lines ?? [];
@@ -27,7 +27,7 @@ export function buildWholesaleQuoteEmail(
     ['Nome', q.name],
     ['Loja/empresa', q.company || '—'],
     ['CNPJ', q.cnpj ? formatCnpj(q.cnpj) : '—'],
-    ['WhatsApp', `+${q.phone}`],
+    ['WhatsApp', formatPhoneBR(q.phone)],
     ['E-mail', q.email],
     ['Cidade', `${q.city}/${q.state}`],
     ['Interesse', interests],
@@ -35,19 +35,20 @@ export function buildWholesaleQuoteEmail(
   ];
   const subject = `Novo pedido de atacado: ${q.name} (${q.city}/${q.state})`;
 
-  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:4px">
-<tr><td style="background:#0f172a;padding:18px 24px;color:#fff;font-size:17px;font-weight:bold">${escapeHtml(opts.storeName)} · Atacado</td></tr>
-<tr><td style="padding:24px">
-<h1 style="margin:0 0 16px;font-size:20px;color:#0f172a">Novo pedido de orçamento</h1>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-${rows.map(([k, v]) => `<tr><td style="padding:6px 0;font-size:13px;color:#64748b;width:38%">${escapeHtml(k)}</td><td style="padding:6px 0;font-size:14px;color:#0f172a">${escapeHtml(v)}</td></tr>`).join('')}
-</table>
-${lines.length > 0 ? `<p style="margin:18px 0 6px;font-size:12px;color:#64748b">Peças escolhidas${extras?.discountPercent ? ` (desconto de ${extras.discountPercent}%)` : ''}</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lines.map((l) => `<tr><td style="padding:4px 0;font-size:13px;color:#0f172a">${escapeHtml(l.name)} · ${escapeHtml(l.size)} × ${l.quantity}</td><td style="padding:4px 0;font-size:13px;color:#0f172a;text-align:right">${brl(l.unitPrice * l.quantity)}</td></tr>`).join('')}<tr><td style="padding:8px 0 0;font-size:14px;font-weight:bold">Total estimado</td><td style="padding:8px 0 0;font-size:14px;font-weight:bold;text-align:right">${brl(extras?.estimatedTotal ?? 0)}</td></tr></table>` : ''}
-${q.message ? `<p style="margin:18px 0 4px;font-size:12px;color:#64748b">Mensagem</p><p style="margin:0;font-size:14px;color:#0f172a;white-space:pre-line">${escapeHtml(q.message)}</p>` : ''}
-<p style="margin:24px 0 0"><a href="${escapeHtml(opts.adminUrl)}" style="display:inline-block;background:#FFC700;color:#000;text-decoration:none;font-weight:bold;font-size:13px;padding:12px 20px;border-radius:2px">Abrir no painel</a></p>
-</td></tr></table></td></tr></table></body></html>`;
+  const adminUrl = `${opts.baseUrl.replace(/\/+$/, '')}/admin`;
+  // O WhatsApp vira link: um toque e a conversa com o lojista abre.
+  const cell = (k: string, v: string) =>
+    k === 'WhatsApp' ? `<a href="${escapeHtml(whatsappUrl(q.phone))}" style="color:#0f172a">${escapeHtml(v)}</a>` : escapeHtml(v);
+  const inner = `
+        <p style="margin:0 0 4px;font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:1px">Atacado</p>
+        <h1 style="margin:0 0 12px;font-size:22px;color:#0f172a">Novo pedido de orçamento</h1>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+${rows.map(([k, v]) => `<tr><td style="padding:6px 0;font-size:13px;color:#64748b;width:38%">${escapeHtml(k)}</td><td style="padding:6px 0;font-size:14px;color:#0f172a">${cell(k, v)}</td></tr>`).join('')}
+        </table>
+${lines.length > 0 ? `${emailLabel(`Peças escolhidas${extras?.discountPercent ? ` (desconto de ${extras.discountPercent}%)` : ''}`)}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${lines.map((l) => `<tr><td style="padding:8px 0;border-bottom:1px solid #e5e7eb;font-size:14px;color:#0f172a">${escapeHtml(l.name)}<br><span style="color:#64748b;font-size:12px">Tamanho ${escapeHtml(l.size)} · Qtd ${l.quantity}</span></td><td style="padding:8px 0;border-bottom:1px solid #e5e7eb;font-size:14px;color:#0f172a;text-align:right;white-space:nowrap">${brl(l.unitPrice * l.quantity)}</td></tr>`).join('')}<tr><td style="padding:10px 0 0;font-size:16px;font-weight:bold;color:#0f172a">Total estimado</td><td style="padding:10px 0 0;font-size:16px;font-weight:bold;color:#0f172a;text-align:right">${brl(extras?.estimatedTotal ?? 0)}</td></tr></table>` : ''}
+${q.message ? `${emailLabel('Mensagem')}<p style="margin:0;font-size:14px;color:#0f172a;white-space:pre-line;line-height:1.5">${escapeHtml(q.message)}</p>` : ''}
+        ${emailButton(adminUrl, 'Abrir no painel')}`;
+  const html = emailLayout({ storeName: opts.storeName, baseUrl: opts.baseUrl, inner, footer: `Aviso automático de pedido de atacado em ${escapeHtml(opts.storeName)}.` });
 
   const text = [
     'Novo pedido de orçamento de atacado',
@@ -58,7 +59,7 @@ ${q.message ? `<p style="margin:18px 0 4px;font-size:12px;color:#64748b">Mensage
       : []),
     ...(q.message ? ['', 'Mensagem:', q.message] : []),
     '',
-    `Painel: ${opts.adminUrl}`,
+    `Painel: ${adminUrl}`,
   ].join('\n');
 
   return { subject, html, text };

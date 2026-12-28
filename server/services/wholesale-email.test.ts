@@ -14,7 +14,7 @@ const q: QuoteInput = {
   estimatedPieces: 50,
   message: 'Quero o catálogo',
 };
-const opts = { storeName: 'Cabo Frio Outlet', adminUrl: 'https://loja.com.br/admin', categoryLabels: { camisas: 'Camisas', 'bonés': 'Bonés' } };
+const opts = { storeName: 'Cabo Frio Outlet', baseUrl: 'https://loja.com.br', categoryLabels: { camisas: 'Camisas', 'bonés': 'Bonés' } };
 
 describe('buildWholesaleQuoteEmail: peças escolhidas', () => {
   const extras = {
@@ -47,7 +47,11 @@ describe('buildWholesaleQuoteEmail', () => {
     expect(html).toContain('Camisas, Bonés');
     expect(html).toContain('50 peças');
     expect(html).toContain('https://loja.com.br/admin');
-    expect(text).toContain('WhatsApp: +5522999991234');
+    expect(text).toContain('WhatsApp: (22) 99999-1234');
+    expect(html).toContain('href="https://wa.me/5522999991234"');
+    // Mesmo visual dos outros e-mails: logo no topo e botão no padrão.
+    expect(html).toContain('<img src="https://loja.com.br/Logo%20Preto.png"');
+    expect(html).toContain('text-transform:uppercase">Abrir no painel</a>');
   });
   it('escapa HTML vindo do formulário (sem XSS no e-mail da loja)', () => {
     const { html } = buildWholesaleQuoteEmail(

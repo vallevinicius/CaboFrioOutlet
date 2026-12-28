@@ -27,7 +27,7 @@ export async function notifyOrderConfirmed(orderId: string): Promise<void> {
     // Aviso para a loja: e-mail de Configurações → Contato; vazio, o do admin (.env).
     const storeEmail = settings?.contactEmail?.trim() || process.env.ADMIN_EMAIL?.trim();
     if (!storeEmail) return;
-    const sale = buildStoreNewSaleEmail(order, { storeName, adminUrl: `${baseUrl}/admin` });
+    const sale = buildStoreNewSaleEmail(order, { storeName, baseUrl });
     const storeResult = await sendEmail({ to: storeEmail, ...sale, idempotencyKey: `order-paid-store/${order.id}` });
     if (!storeResult.sent) console.warn(`Aviso de venda do pedido ${order.id} não enviado: ${storeResult.reason}`);
   } catch (err) {

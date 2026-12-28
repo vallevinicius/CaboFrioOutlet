@@ -73,16 +73,17 @@ describe('helpers', () => {
 });
 
 describe('buildStoreNewSaleEmail (para a loja)', () => {
-  const store = { storeName: 'Cabo Frio Outlet', adminUrl: 'https://loja.com.br/admin' };
+  const store = { storeName: 'Cabo Frio Outlet', baseUrl: 'https://loja.com.br' };
   const sale = { ...order, customerContact: 'maria@exemplo.com', customerPhone: '5522999990000' };
 
   it('assunto com código e total; corpo com cliente, contato, itens, entrega e link do painel', () => {
     const { subject, html, text } = buildStoreNewSaleEmail(sale, store);
     expect(subject).toBe(`Nova venda: pedido #${orderCode(order.id)} · R$ 219,80`);
-    for (const piece of ['Maria da Silva', 'maria@exemplo.com', '+5522999990000', 'Camisa Oversized', 'Tamanho M · Qtd 2', 'Cartão de crédito em 3x', 'Rua A, 10', 'https://loja.com.br/admin']) {
+    for (const piece of ['Maria da Silva', 'maria@exemplo.com', '(22) 99999-0000', 'https://wa.me/5522999990000', 'Camisa Oversized', 'Tamanho M · Qtd 2', 'Cartão de crédito em 3x', 'Rua A, 10', 'https://loja.com.br/admin']) {
       expect(html).toContain(piece);
     }
     expect(text).toContain('Maria da Silva');
+    expect(text).toContain('(22) 99999-0000');
     expect(text).toContain('https://loja.com.br/admin');
   });
 
@@ -130,5 +131,22 @@ describe('buildOrderStatusEmail (para o cliente)', () => {
     expect(subject).toBe(`Pedido #${code} cancelado | Cabo Frio Outlet`);
     expect(html).toContain('cancelado');
     expect(html).toContain('contato@loja.com.br');
+  });
+});
+
+describe('visual comum (logo da loja no topo)', () => {
+  const logo = '<img src="https://loja.com.br/Logo%20Preto.png"';
+  it('todos os e-mails de pedido usam a moldura com o logo', () => {
+    const base = { storeName: 'Cabo Frio Outlet', baseUrl: 'https://loja.com.br' };
+    const sale = { ...order, customerContact: 'm@e.com', customerPhone: '5522999990000' };
+    const htmls = [
+      buildOrderConfirmationEmail(order, base).html,
+      buildStoreNewSaleEmail(sale, base).html,
+      ...(['enviado', 'entregue', 'cancelado'] as const).map((s) => buildOrderStatusEmail(order, s, base).html),
+    ];
+    for (const html of htmls) {
+      expect(html).toContain(logo);
+      expect(html).toContain('border-bottom:4px solid #FFC700');
+    }
   });
 });
