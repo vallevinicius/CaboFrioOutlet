@@ -197,6 +197,7 @@ const Order = registry.register(
     shippingCost: z.number(),
     shippingService: z.string().nullable(),
     status: OrderStatus,
+    trackingCode: z.string().nullable().optional().openapi({ description: 'Código de rastreio (preenchido ao marcar enviado)', example: 'AA123456789BR' }),
     paymentStatus: z.string().nullable(),
     paymentStatusDetail: z.string().nullable().openapi({ description: 'Motivo informado pelo Mercado Pago', example: 'cc_rejected_other_reason' }),
     paymentMethod: z.string().nullable(),
@@ -577,7 +578,7 @@ doc({ method: 'delete', path: '/api/hero-slides/{id}', tag: 'Banners', summary: 
 doc({ method: 'get', path: '/api/orders', tag: 'Pedidos', summary: 'Lista todos os pedidos', access: 'admin', ok: { schema: z.array(Order), description: 'Pedidos' } });
 doc({ method: 'get', path: '/api/orders/mine', tag: 'Pedidos', summary: 'Pedidos do cliente logado', access: 'auth', ok: { schema: z.array(Order), description: 'Pedidos do usuário do token' } });
 doc({ method: 'post', path: '/api/orders', tag: 'Pedidos', summary: 'Cria um pedido e reserva o estoque', body: OrderCreate, ok: { status: 201, schema: Order, description: 'Pedido pendente de pagamento' }, errors: [400] });
-doc({ method: 'patch', path: '/api/orders/{id}/status', tag: 'Pedidos', summary: 'Muda o status de um pedido', access: 'admin', params: idParam, body: z.object({ status: OrderStatus }), ok: { schema: Order, description: 'Pedido atualizado' }, errors: [400, 404] });
+doc({ method: 'patch', path: '/api/orders/{id}/status', tag: 'Pedidos', summary: 'Muda o status de um pedido (enviado, entregue e cancelado avisam o cliente por e-mail)', access: 'admin', params: idParam, body: z.object({ status: OrderStatus, trackingCode: z.string().max(40).optional().openapi({ description: 'Letras, números e hífen; vazio limpa' }), notifyCustomer: z.boolean().optional().openapi({ description: 'Padrão true. false = não manda e-mail' }) }), ok: { schema: Order, description: 'Pedido atualizado' }, errors: [400, 404] });
 
 doc({ method: 'get', path: '/api/checkout/config', tag: 'Checkout', summary: 'Chave pública do Mercado Pago', ok: { schema: z.object({ publicKey: z.string() }), description: 'Chave pública' } });
 doc({ method: 'post', path: '/api/checkout/pay', tag: 'Checkout', summary: 'Paga um pedido pendente', body: PayInput, ok: { schema: PayResult, description: 'Resultado do pagamento' }, errors: [400, 404] });
