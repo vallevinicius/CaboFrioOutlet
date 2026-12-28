@@ -13,6 +13,8 @@ vi.mock('../db', async () => {
 });
 vi.mock('../services/melhor-envio', () => ({ calculateShippingOptions: vi.fn().mockResolvedValue(null) }));
 vi.mock('../services/stock', () => ({ expireStaleOrders: vi.fn(), restoreStockForOrder: vi.fn() }));
+const notifyOrderStatus = vi.hoisted(() => vi.fn());
+vi.mock('../services/order-notifications', () => ({ notifyOrderStatus }));
 
 import { ordersRouter } from './orders.js';
 
@@ -205,6 +207,7 @@ describe('POST /api/orders: CPF cifrado', () => {
     prisma().order.findMany.mockResolvedValue([{ id: 'o1', customerCpf: sealed, items: [] }] as never);
     const mine = await request(app).get('/api/orders/mine').set('Authorization', tokenFor('user-A')).expect(200);
     expect(mine.body[0].customerCpf).toBe('52998224725');
+    prisma().order.findUnique.mockResolvedValue({ id: 'o1', status: 'confirmado' } as never);
     prisma().order.update.mockResolvedValue({ id: 'o1', status: 'enviado', customerCpf: sealed, items: [] } as never);
     const patched = await request(app).patch('/api/orders/o1/status').set('Authorization', tokenFor('admin', true)).send({ status: 'enviado' }).expect(200);
     expect(patched.body.customerCpf).toBe('52998224725');
@@ -382,5 +385,65 @@ describe('rotas protegidas de pedidos', () => {
     await request(app).patch('/api/orders/o1/status').set('Authorization', tokenFor('cliente')).send({ status: 'enviado' }).expect(403);
     await request(app).patch('/api/orders/o1/status').set('Authorization', tokenFor('admin', true)).send({ status: 'inventado' }).expect(400);
     expect(prisma().order.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('PATCH /api/orders/:id/status: e-mail ao cliente e rastreio', () => {
+  const admin = () => tokenFor('admin', true);
+  const patch = (body: object) => request(app).patch('/api/orders/o1/status').set('Authorization', admin()).send(body);
+  beforeEach(() => {
+    notifyOrderStatus.mockReset();
+    prisma().order.findUnique.mockResolvedValue({ id: 'o1', status: 'confirmado' } as never);
+    prisma().order.update.mockImplementation((async (args: { data: object }) => ({ id: 'o1', items: [], customerCpf: null, ...args.data })) as never);
+  });
+
+  it('enviado com rastreio: grava o código e avisa o cliente uma vez', async () => {
+    const res = await patch({ status: 'enviado', trackingCode: ' aa123456789br ' }).expect(200);
+    expect(prisma().order.update.mock.calls[0][0].data).toEqual({ status: 'enviado', trackingCode: 'AA123456789BR' });
+    expect(res.body.trackingCode).toBe('AA123456789BR');
+    expect(notifyOrderStatus).toHaveBeenCalledTimes(1);
+    expect(notifyOrderStatus).toHaveBeenCalledWith('o1', 'enviado');
+  });
+
+  it.each(['entregue', 'cancelado'])('%s também avisa o cliente', async (status) => {
+    await patch({ status }).expect(200);
+    expect(notifyOrderStatus).toHaveBeenCalledWith('o1', status);
+  });
+
+  it('mesmo status de antes não avisa de novo', async () => {
+    prisma().order.findUnique.mockResolvedValue({ id: 'o1', status: 'enviado' } as never);
+    await patch({ status: 'enviado', trackingCode: 'AA1' }).expect(200);
+    expect(notifyOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it('"avisar o cliente" desmarcado não envia', async () => {
+    await patch({ status: 'cancelado', notifyCustomer: false }).expect(200);
+    expect(notifyOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it('pendente e confirmado não mandam e-mail de status', async () => {
+    prisma().order.findUnique.mockResolvedValue({ id: 'o1', status: 'enviado' } as never);
+    await patch({ status: 'confirmado' }).expect(200);
+    expect(notifyOrderStatus).not.toHaveBeenCalled();
+  });
+
+  it('rastreio vazio limpa; sem o campo, não mexe', async () => {
+    await patch({ status: 'enviado', trackingCode: '' }).expect(200);
+    await patch({ status: 'enviado' }).expect(200);
+    const data = prisma().order.update.mock.calls.map((c) => c[0].data);
+    expect(data[0]).toEqual({ status: 'enviado', trackingCode: null });
+    expect(data[1]).toEqual({ status: 'enviado' });
+  });
+
+  it('rastreio inválido → 400 e nada é gravado', async () => {
+    const res = await patch({ status: 'enviado', trackingCode: '<script>' }).expect(400);
+    expect(res.body.error).toBe('Código de rastreio inválido: use só letras, números e hífen (até 40).');
+    expect(prisma().order.update).not.toHaveBeenCalled();
+  });
+
+  it('pedido inexistente → 404', async () => {
+    prisma().order.findUnique.mockResolvedValue(null);
+    await patch({ status: 'enviado' }).expect(404);
+    expect(notifyOrderStatus).not.toHaveBeenCalled();
   });
 });

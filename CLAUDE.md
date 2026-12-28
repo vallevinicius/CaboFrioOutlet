@@ -46,7 +46,7 @@ server/
   openapi/           spec e Swagger UI
   utils/             funções puras (cpf, cnpj, preços de atacado, conteúdo da home...)
 prisma/              schema e migrations
-docs/                specs e planos (docs/superpowers/)
+docs/                operacao.md (Resend) e specs/planos (docs/superpowers/)
 uploads/             fotos enviadas pelo admin (fora do Git)
 ```
 
@@ -59,6 +59,7 @@ Pontos importantes:
 - **CPF cifrado:** o CPF é guardado com AES-256-GCM (`DATA_ENCRYPTION_KEY`) mais um hash para busca. Nunca trocar a chave de um banco que já tem CPFs cifrados.
 - **Upload de fotos:** até 20 MB (`MAX_UPLOAD_BYTES`, igual em `server/routes/upload.ts` e `client/src/app/utils/upload-error.ts`). O `sharp` aplica a orientação EXIF e salva JPG de até 1600px (a original: e-mail, Open Graph e origem das versões). Acima do limite, a API responde 413 em português; um 413 sem JSON vem do Nginx, e o front pede para aumentar o `client_max_body_size`.
 - **Fotos no tamanho certo:** `GET /img/<480|800|1200>/<uploads|placeholders>/<arquivo>` gera WebP (q72) na primeira vez e guarda em `IMAGE_CACHE_DIR` (padrão `uploads/.variants`, que pode ser apagado: é refeito sob demanda). No client, use `<img [appImage]="url" imageSize="thumb|card|full">` (diretiva em `directives/app-image.directive.ts`), nunca `[src]` direto para foto de produto/categoria/banner. `card` usa `srcset` 480/800/1200; URL externa passa intacta.
+- **E-mails:** pela Resend (`services/email.ts`, nunca lança). Pagamento confirmado → cliente + aviso de venda para a loja. Os avisos da loja (venda e atacado) vão para `Settings.notificationEmail` ("E-mail que recebe os avisos da loja", fora da API pública, lido em `GET /api/settings/private`); vazio → `contactEmail`; nunca o e-mail da conta de admin (`services/store-email.ts`). Todos os e-mails usam a moldura de `services/email-layout.ts` (logo no topo, telefone formatado com link do WhatsApp). No painel, mudar o pedido para enviado/entregue/cancelado avisa o cliente só na mudança real de status, se "Avisar o cliente por e-mail" estiver marcado (`notifyCustomer`). Chaves de idempotência por pedido e status. `Order.trackingCode` vai no e-mail de enviado (link do Melhor Rastreio). Configuração da Resend: `docs/operacao.md`.
 - **Conciliação de pagamentos:** ao subir, o servidor confere a cada 2 minutos no Mercado Pago os pedidos pendentes (webhook perdido, página fechada).
 
 ## Convenções
@@ -75,11 +76,11 @@ Pontos importantes:
 |---|---|---|
 | `/auth` | `POST /register`, `POST /login`, `GET/PUT /me` | público (com rate limit) / logado |
 | `/products` | `GET /`; `POST /`, `PUT /:id`, `DELETE /:id`; `PUT /:id/stock`, `DELETE /:id/stock/:size` | público / `produtos` ou `estoque` edit |
-| `/orders` | `GET /mine`; `POST /`; `GET /`; `PATCH /:id/status` | logado / opcional / `pedidos` |
+| `/orders` | `GET /mine`; `POST /`; `GET /`; `PATCH /:id/status` (`{ status, trackingCode?, notifyCustomer? }`) | logado / opcional / `pedidos` |
 | `/checkout` | `GET /config`, `POST /pay`, `GET /orders/:id/status`, `POST /webhook` | público (webhook com assinatura HMAC) |
 | `/shipping` | `POST /calculate` | público |
 | `/shipping/melhor-envio` | `GET /status`, `POST /connect`, `GET /callback`, `DELETE /` | `configuracoes` (callback OAuth público) |
-| `/settings` | `GET /`, `PUT /` | público / `configuracoes` edit |
+| `/settings` | `GET /`, `PUT /`; `GET /private` (e-mail dos avisos) | público / `configuracoes` edit / `configuracoes` view |
 | `/hero-slides` | `GET /`; `POST`, `PUT /:id`, `PATCH /:id/move`, `DELETE /:id` | público / `banners` edit |
 | `/categories` | `GET /` (ativas, com subcategorias ativas); `GET /all` (todas, com nº de peças e subcategorias); `POST`, `PUT /:id`, `PATCH /:id/move`, `DELETE /:id` (409 se houver peças) | público / `produtos` view / `produtos` edit |
 | `/categories` (subcategorias) | `POST /:id/subcategories`; `PUT`, `PATCH .../move`, `DELETE /subcategories/:subId` (409 se houver peças) | `produtos` edit |
@@ -112,7 +113,7 @@ Arquivo `.env` na raiz (modelo em `.env.example`, sempre atualizado e sem valore
 | `DATA_ENCRYPTION_KEY` | 32 bytes em base64 (`openssl rand -base64 32`). **Obrigatória**; guardar cópia: perdida, os CPFs não voltam |
 | `MELHOR_ENVIO_CLIENT_ID`, `MELHOR_ENVIO_CLIENT_SECRET` | app da Melhor Envio; retorno em `SITE_URL/api/shipping/melhor-envio/callback` |
 | `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`, `MP_WEBHOOK_SECRET` | Mercado Pago (**o servidor não sobe sem `MP_ACCESS_TOKEN`**; em dev use a credencial de teste); webhook (evento "Order") em `SITE_URL/api/checkout/webhook` |
-| `RESEND_API_KEY`, `EMAIL_FROM` | e-mails transacionais; vazio = envio ignorado |
+| `RESEND_API_KEY`, `EMAIL_FROM` | e-mails transacionais; vazio = nenhum e-mail sai (passo a passo em `docs/operacao.md`) |
 | `GOOGLE_PLACES_API_KEY` | avaliações do Google (o Place ID fica no admin) |
 | `GOOGLE_SITE_VERIFICATION` | código da meta tag do Google Search Console (chega com o PR #22) |
 

@@ -48,6 +48,8 @@ export interface Order {
   shippingCity?: string | null;
   shippingState?: string | null;
   status: OrderStatus;
+  /** Código de rastreio (preenchido ao marcar enviado). */
+  trackingCode?: string | null;
   userId?: string | null;
   /** Telefone/WhatsApp e CPF do cliente na hora da compra (só números). Pedidos antigos não têm. */
   customerPhone?: string | null;

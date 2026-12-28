@@ -71,6 +71,8 @@ model Order {
   shippingCity    String?
   shippingState   String?
   status          String      @default("pendente")
+  /// Código de rastreio (Correios/Jadlog), preenchido no painel ao marcar "enviado".
+  trackingCode    String?     @db.VarChar(40)
   paymentId       String?
   paymentMethod   String?
   paymentStatus   String?
@@ -116,6 +118,8 @@ model Settings {
   brands                String @db.Text
   whatsapp              String  @default("")
   contactEmail          String  @default("")
+  /// Quem recebe os avisos da loja (venda paga, atacado). Vazio = contactEmail. Não sai na API pública.
+  notificationEmail     String  @default("")
   /// JSON: [{ label, hours }]. Nulo = usa o horário padrão definido no código.
   openingHours          String? @db.Text
   googlePlaceId         String  @default("")

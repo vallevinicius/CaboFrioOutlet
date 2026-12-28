@@ -7,6 +7,7 @@ import { formatCpf } from '../../../utils/cpf';
 import { formatPhone } from '../../../utils/phone';
 import { formatInstallments, formatOrderDate, formatPaymentMethod, formatPaymentStatus } from '../../../utils/order-format';
 import { orderWhatsappUrl } from '../../../utils/whatsapp';
+import { trackingUrl } from '../../../utils/order-status-notify';
 
 /** Dados do cliente, da entrega, do pagamento e do pedido, com o atalho para chamar o cliente no WhatsApp. */
 @Component({
@@ -15,6 +16,7 @@ import { orderWhatsappUrl } from '../../../utils/whatsapp';
   templateUrl: './order-details.html',
 })
 export class OrderDetails {
+  readonly trackingUrl = trackingUrl;
   order = input.required<Order>();
 
   private settings = inject(SettingsService);

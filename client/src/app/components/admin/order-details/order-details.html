@@ -63,6 +63,12 @@
     } @else {
       <p class="text-sm text-white/60">Endereço não registrado neste pedido.</p>
     }
+    @if (order().trackingCode) {
+      <p class="mt-2 text-xs text-white/60">
+        Rastreio:
+        <a [href]="trackingUrl(order().trackingCode!)" target="_blank" rel="noopener" class="font-mono font-bold text-yellow-300 underline underline-offset-2">{{ order().trackingCode }}</a>
+      </p>
+    }
   </section>
 
   <section aria-label="Pagamento" class="rounded-xl border border-white/10 bg-white/5 p-4">

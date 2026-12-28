@@ -123,6 +123,25 @@
         </div>
       </div>
 
+      <div class="mt-5">
+        <label for="email-avisos" class="mb-2 block text-xs font-bold uppercase tracking-wider text-white/60">
+          E-mail que recebe os avisos da loja
+        </label>
+        <input
+          id="email-avisos"
+          [value]="notificationEmail()"
+          (input)="notificationEmail.set($any($event.target).value)"
+          type="email"
+          autocomplete="email"
+          placeholder="pedidos@sualoja.com.br"
+          class="w-full rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-accent focus:outline-none"
+        />
+        <p class="mt-1.5 text-xs text-white/45">
+          Recebe o aviso de cada venda paga e de cada pedido de atacado. Não aparece no site. Vazio, os avisos vão para o
+          e-mail de contato.
+        </p>
+      </div>
+
       <label class="mb-2 mt-5 block text-xs font-bold uppercase tracking-wider text-white/60">
         Horário de funcionamento
       </label>

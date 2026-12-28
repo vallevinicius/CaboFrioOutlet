@@ -19,6 +19,7 @@ const app = appWith('/api/settings', settingsRouter);
 const row = {
   id: 1,
   storeName: 'Cabo Frio Outlet',
+  notificationEmail: 'avisos@loja.com.br',
   freeShippingThreshold: 299,
   shippingFee: 19.9,
   originCep: '',
@@ -55,6 +56,23 @@ describe('GET /api/settings (público)', () => {
     expect(res.body.storyTitle).toBe('10 anos vestindo Cabo Frio');
     expect(res.body.openingHours).toHaveLength(2);
   });
+  it('nunca mostra o e-mail que recebe os avisos da loja', async () => {
+    const res = await request(app).get('/api/settings').expect(200);
+    expect(res.body).not.toHaveProperty('notificationEmail');
+    expect(JSON.stringify(res.body)).not.toContain('avisos@loja.com.br');
+  });
+});
+
+describe('GET /api/settings/private (painel)', () => {
+  it('devolve o e-mail dos avisos para quem pode ver Configurações', async () => {
+    const res = await request(app).get('/api/settings/private').set('Authorization', tokenFor('admin', true)).expect(200);
+    expect(res.body).toEqual({ notificationEmail: 'avisos@loja.com.br' });
+  });
+  it('sem login 401; sem permissão de Configurações 403', async () => {
+    await request(app).get('/api/settings/private').expect(401);
+    mockAccess(prisma(), 'admin', { permissions: { pedidos: 'edit' } });
+    await request(app).get('/api/settings/private').set('Authorization', tokenFor('admin', true)).expect(403);
+  });
 });
 
 describe('PUT /api/settings: acesso', () => {
@@ -89,6 +107,14 @@ describe('PUT /api/settings: validação (admin)', () => {
   ])('rejeita %s inválido com 400 e não grava', async (_nome, body) => {
     await put(body).expect(400);
     expect(prisma().settings.upsert).not.toHaveBeenCalled();
+  });
+
+  it('grava o e-mail dos avisos normalizado; vazio é válido; inválido → 400', async () => {
+    await put({ notificationEmail: ' Avisos@Loja.com.br ' }).expect(200);
+    expect((prisma().settings.upsert.mock.calls[0][0].update as Record<string, unknown>).notificationEmail).toBe('avisos@loja.com.br');
+    await put({ notificationEmail: '' }).expect(200);
+    const r = await put({ notificationEmail: 'nao-e-email' }).expect(400);
+    expect(r.body.error).toBe('E-mail dos avisos inválido.');
   });
 
   it('normaliza WhatsApp, e-mail e IDs antes de gravar', async () => {

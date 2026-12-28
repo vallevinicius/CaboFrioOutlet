@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { Prisma } from '@prisma/client';
+import { z } from 'zod';
 import { prisma } from '../db.js';
 import { requireAuth, optionalAuth } from '../middleware/auth.js';
 import { expireStaleOrders } from '../services/stock.js';
@@ -8,6 +9,8 @@ import { requirePermission } from '../middleware/permissions.js';
 import { discountedUnitPrice, parseTiers, tierFor } from '../utils/wholesale-pricing.js';
 import { isValidCpf, normalizeCpf } from '../utils/cpf.js';
 import { openCpf, sealCpf } from '../utils/cpf-vault.js';
+import { notifyOrderStatus } from '../services/order-notifications.js';
+import type { NotifiedStatus } from '../services/order-email.js';
 
 export const ordersRouter = Router();
 
@@ -300,20 +303,39 @@ ordersRouter.post('/', optionalAuth, async (req, res) => {
   }
 });
 
+/** Status que mandam e-mail ao cliente quando a loja muda o pedido no painel. */
+const NOTIFIED_STATUSES: readonly NotifiedStatus[] = ['enviado', 'entregue', 'cancelado'];
+
+const statusInput = z.object({
+  status: z.string().refine((s) => VALID_STATUSES.includes(s), 'Status inválido.'),
+  // Vazio limpa; ausente não mexe. Guardado em maiúsculas, como vem dos Correios.
+  trackingCode: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9-]{0,40}$/, 'Código de rastreio inválido: use só letras, números e hífen (até 40).')
+    .optional(),
+  notifyCustomer: z.boolean().default(true),
+});
+
 ordersRouter.patch('/:id/status', requirePermission('pedidos', 'edit'), async (req, res) => {
   const id = req.params.id as string;
-  const { status } = req.body as { status?: string };
-
-  if (!status || !VALID_STATUSES.includes(status)) {
-    return res.status(400).json({ error: 'Status inválido.' });
-  }
+  const parsed = statusInput.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Status inválido.' });
+  const { status, trackingCode, notifyCustomer } = parsed.data;
 
   try {
+    const before = await prisma.order.findUnique({ where: { id }, select: { status: true } });
+    if (!before) return res.status(404).json({ error: 'Pedido não encontrado.' });
+
     const order = await prisma.order.update({
       where: { id },
-      data: { status },
+      data: { status, ...(trackingCode !== undefined ? { trackingCode: trackingCode.toUpperCase() || null } : {}) },
       include: { items: true },
     });
+    // Só na mudança real de status: repetir o mesmo status (ou só corrigir o rastreio) não reenvia.
+    if (notifyCustomer && before.status !== status && (NOTIFIED_STATUSES as readonly string[]).includes(status)) {
+      void notifyOrderStatus(id, status as NotifiedStatus);
+    }
     res.json(exposeOrder(order));
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
