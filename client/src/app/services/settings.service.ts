@@ -18,7 +18,8 @@ export class SettingsService {
       });
   }
 
-  async updateSettings(updates: Partial<StoreSettings>): Promise<void> {
+  /** `notificationEmail` não está nas configurações públicas: só é gravado, nunca lido daqui. */
+  async updateSettings(updates: Partial<StoreSettings> & { notificationEmail?: string }): Promise<void> {
     const updated = await this.api.put<StoreSettings>('/settings', updates);
     this._settings.set(updated);
   }

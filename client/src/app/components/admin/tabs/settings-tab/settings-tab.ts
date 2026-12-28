@@ -9,6 +9,7 @@ import { moveItem } from '../../../../utils/text';
 import { OpeningHoursRow } from '../../../../types/settings';
 import { AuthService } from '../../../../services/auth.service';
 import { MelhorEnvioCard } from '../../melhor-envio-card/melhor-envio-card';
+import { ApiService } from '../../../../services/api.service';
 
 @Component({
   selector: 'app-settings-tab',
@@ -21,6 +22,7 @@ export class SettingsTab implements OnInit {
   readonly canEdit = computed(() => this.auth.can('configuracoes', 'edit'));
   private settingsService = inject(SettingsService);
   private toastService = inject(ToastService);
+  private api = inject(ApiService);
 
   readonly Plus = Plus;
   readonly X = X;
@@ -40,6 +42,10 @@ export class SettingsTab implements OnInit {
   brandInput = signal('');
   whatsapp = signal('');
   contactEmail = signal('');
+  /** Quem recebe os avisos de venda e de atacado (não aparece no site). */
+  notificationEmail = signal('');
+  /** Só grava o campo se ele foi lido: falha na leitura não pode apagar o e-mail salvo. */
+  private notificationLoaded = false;
   openingHours = signal<OpeningHoursRow[]>([]);
   googlePlaceId = signal('');
   wholesaleMinPieces = signal('10');
@@ -66,6 +72,14 @@ export class SettingsTab implements OnInit {
     // O número é salvo com DDI 55; no campo mostramos só DDD + número.
     this.whatsapp.set(formatPhone(settings.whatsapp.replace(/^55/, '')));
     this.contactEmail.set(settings.contactEmail);
+    // Fica fora das configurações públicas: vem de uma rota só do painel.
+    this.api
+      .get<{ notificationEmail: string }>('/settings/private')
+      .then((p) => {
+        this.notificationEmail.set(p.notificationEmail);
+        this.notificationLoaded = true;
+      })
+      .catch(() => {});
     this.openingHours.set(settings.openingHours.map((row) => ({ ...row })));
     this.googlePlaceId.set(settings.googlePlaceId);
     this.wholesaleMinPieces.set(String(settings.wholesaleMinPieces));
@@ -190,6 +204,7 @@ export class SettingsTab implements OnInit {
         brands: this.brands(),
         whatsapp: this.whatsapp().replace(/\D/g, ''),
         contactEmail: this.contactEmail().trim(),
+        ...(this.notificationLoaded ? { notificationEmail: this.notificationEmail().trim() } : {}),
         openingHours: this.openingHours(),
         googlePlaceId: this.googlePlaceId().trim(),
         wholesaleMinPieces: Math.max(1, parseInt(this.wholesaleMinPieces(), 10) || current.wholesaleMinPieces),
