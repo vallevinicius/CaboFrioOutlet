@@ -34,7 +34,7 @@ const order = {
   trackingCode: 'AA123456789BR',
   items: [{ productName: 'Camisa', size: 'M', quantity: 1, unitPrice: 199.9 }],
 };
-const settings = { storeName: 'Cabo Frio Outlet', contactEmail: 'loja@cabofriooutlet.com.br', googlePlaceId: 'ChIJ1' };
+const settings = { storeName: 'Cabo Frio Outlet', contactEmail: 'loja@cabofriooutlet.com.br', notificationEmail: '', googlePlaceId: 'ChIJ1' };
 
 beforeEach(() => {
   mockReset(prisma());
@@ -59,15 +59,14 @@ describe('notifyOrderConfirmed', () => {
     expect(sendEmail.mock.calls[1][0].html).toContain('https://cabofriooutlet.com.br/admin');
   });
 
-  it('sem e-mail da loja nas Configurações, usa o ADMIN_EMAIL', async () => {
-    prisma().settings.findUnique.mockResolvedValue({ ...settings, contactEmail: '' } as never);
+  it('com o e-mail dos avisos preenchido, a venda vai para ele (não para o de contato)', async () => {
+    prisma().settings.findUnique.mockResolvedValue({ ...settings, notificationEmail: 'avisos@cabofriooutlet.com.br' } as never);
     await notifyOrderConfirmed(order.id);
-    expect(sendEmail.mock.calls[1][0].to).toBe('admin@cabofriooutlet.com.br');
+    expect(sendEmail.mock.calls[1][0].to).toBe('avisos@cabofriooutlet.com.br');
   });
 
-  it('sem nenhum e-mail da loja, só o cliente recebe e nada quebra', async () => {
+  it('sem e-mail dos avisos nem de contato, só o cliente recebe — nunca o ADMIN_EMAIL', async () => {
     prisma().settings.findUnique.mockResolvedValue({ ...settings, contactEmail: '' } as never);
-    vi.stubEnv('ADMIN_EMAIL', '');
     await notifyOrderConfirmed(order.id);
     expect(sentTo().map((s) => s[0])).toEqual(['maria@exemplo.com']);
   });

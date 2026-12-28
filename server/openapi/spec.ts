@@ -114,6 +114,7 @@ const SettingsUpdate = registry.register(
       brands: z.array(z.string()),
       whatsapp: z.string().openapi({ description: 'DDD + número; vazio apaga.' }),
       contactEmail: z.string(),
+      notificationEmail: z.string().openapi({ description: 'Quem recebe os avisos da loja (venda paga, atacado). Vazio = contactEmail' }),
       openingHours: z.array(OpeningHours).max(7),
       googlePlaceId: z.string(),
       tickerMessages: z.array(z.string().max(60)).max(8),
@@ -530,6 +531,7 @@ doc({ method: 'delete', path: '/api/products/{id}/stock/{size}', tag: 'Produtos'
 doc({ method: 'delete', path: '/api/products/{id}', tag: 'Produtos', summary: 'Apaga um produto', access: 'admin', params: idParam, ok: { status: 204, description: 'Apagado' }, errors: [404] });
 
 doc({ method: 'get', path: '/api/settings', tag: 'Configurações', summary: 'Configurações públicas da loja', ok: { schema: Settings, description: 'Configurações (sem segredos)' } });
+doc({ method: 'get', path: '/api/settings/private', tag: 'Configurações', summary: 'Dados das configurações que não saem na API pública', access: 'admin', ok: { schema: z.object({ notificationEmail: z.string() }), description: 'E-mail que recebe os avisos da loja' } });
 doc({ method: 'put', path: '/api/settings', tag: 'Configurações', summary: 'Atualiza as configurações', access: 'admin', body: SettingsUpdate, ok: { schema: Settings, description: 'Configurações atualizadas' }, errors: [400] });
 
 const CategoryOut = registry.register(

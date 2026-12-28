@@ -118,6 +118,8 @@ model Settings {
   brands                String @db.Text
   whatsapp              String  @default("")
   contactEmail          String  @default("")
+  /// Quem recebe os avisos da loja (venda paga, atacado). Vazio = contactEmail. Não sai na API pública.
+  notificationEmail     String  @default("")
   /// JSON: [{ label, hours }]. Nulo = usa o horário padrão definido no código.
   openingHours          String? @db.Text
   googlePlaceId         String  @default("")

@@ -1,5 +1,6 @@
 import { prisma } from '../db.js';
 import { sendEmail } from './email.js';
+import { storeNotificationEmail } from './store-email.js';
 import { NotifiedStatus, buildOrderConfirmationEmail, buildOrderStatusEmail, buildStoreNewSaleEmail } from './order-email.js';
 
 const siteUrl = () => (process.env.SITE_URL ?? '').trim().replace(/\/+$/, '') || 'http://localhost:3003';
@@ -12,7 +13,7 @@ export async function notifyOrderConfirmed(orderId: string): Promise<void> {
   try {
     const order = await prisma.order.findUnique({ where: { id: orderId }, include: { items: true } });
     if (!order) return;
-    const settings = await prisma.settings.findUnique({ where: { id: 1 }, select: { storeName: true, contactEmail: true } });
+    const settings = await prisma.settings.findUnique({ where: { id: 1 }, select: { storeName: true, contactEmail: true, notificationEmail: true } });
     const storeName = settings?.storeName ?? 'Cabo Frio Outlet';
     const baseUrl = siteUrl();
 
@@ -24,8 +25,8 @@ export async function notifyOrderConfirmed(orderId: string): Promise<void> {
     });
     if (!result.sent) console.warn(`E-mail do pedido ${order.id} não enviado: ${result.reason}`);
 
-    // Aviso para a loja: e-mail de Configurações → Contato; vazio, o do admin (.env).
-    const storeEmail = settings?.contactEmail?.trim() || process.env.ADMIN_EMAIL?.trim();
+    // Aviso para a loja: e-mail dos avisos (Configurações); vazio, o de contato.
+    const storeEmail = storeNotificationEmail(settings);
     if (!storeEmail) return;
     const sale = buildStoreNewSaleEmail(order, { storeName, baseUrl });
     const storeResult = await sendEmail({ to: storeEmail, ...sale, idempotencyKey: `order-paid-store/${order.id}` });

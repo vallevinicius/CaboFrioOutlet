@@ -88,6 +88,16 @@ settingsRouter.get('/', async (_req, res) => {
   res.json(serialize(settings));
 });
 
+// Dados que não saem na API pública (o GET / é aberto para o site): só para quem vê Configurações.
+settingsRouter.get('/private', requirePermission('configuracoes', 'view'), async (_req, res) => {
+  const settings = await prisma.settings.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1, announcementMessages: '[]', brands: '[]' },
+  });
+  res.json({ notificationEmail: settings.notificationEmail });
+});
+
 settingsRouter.put('/', requirePermission('configuracoes', 'edit'), async (req, res) => {
   const {
     storeName,
@@ -99,6 +109,7 @@ settingsRouter.put('/', requirePermission('configuracoes', 'edit'), async (req, 
     brands,
     whatsapp,
     contactEmail,
+    notificationEmail,
     openingHours,
     googlePlaceId,
     tickerMessages,
@@ -119,6 +130,7 @@ settingsRouter.put('/', requirePermission('configuracoes', 'edit'), async (req, 
     brands?: string[];
     whatsapp?: string;
     contactEmail?: string;
+    notificationEmail?: string;
     openingHours?: unknown;
     googlePlaceId?: string;
     tickerMessages?: unknown;
@@ -134,6 +146,7 @@ settingsRouter.put('/', requirePermission('configuracoes', 'edit'), async (req, 
   const contact: {
     whatsapp?: string;
     contactEmail?: string;
+    notificationEmail?: string;
     openingHours?: string;
     googlePlaceId?: string;
     tickerMessages?: string;
@@ -196,6 +209,11 @@ settingsRouter.put('/', requirePermission('configuracoes', 'edit'), async (req, 
     const value = normalizeEmail(contactEmail);
     if (value === null) return res.status(400).json({ error: 'E-mail de contato inválido.' });
     contact.contactEmail = value;
+  }
+  if (typeof notificationEmail === 'string') {
+    const value = normalizeEmail(notificationEmail);
+    if (value === null) return res.status(400).json({ error: 'E-mail dos avisos inválido.' });
+    contact.notificationEmail = value;
   }
   if (openingHours !== undefined) {
     const value = normalizeOpeningHours(openingHours);
