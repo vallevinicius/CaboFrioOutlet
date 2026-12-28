@@ -267,7 +267,12 @@ export function buildOrderStatusEmail(
         <h1 style="margin:0 0 12px;font-size:22px;color:#0f172a">${c.title}</h1>
         <p style="margin:0;font-size:14px;color:#334155;line-height:1.5">${escapeHtml(c.lead)}</p>
         ${blocks.join('')}
-        ${status !== 'entregue' || !opts.googlePlaceId ? button(accountUrl, 'Ver meus pedidos') : ''}`;
+        ${
+          // Um botão amarelo só: com rastreio ou avaliação, o link do pedido fica discreto.
+          blocks.some((b) => b.includes('display:inline-block'))
+            ? `<p style="margin:16px 0 0;font-size:13px"><a href="${escapeHtml(accountUrl)}" style="color:#334155">Ver meus pedidos</a></p>`
+            : button(accountUrl, 'Ver meus pedidos')
+        }`;
   const html = layout(opts.storeName, inner, `Você recebeu este e-mail porque fez uma compra em ${escapeHtml(opts.storeName)}.`);
 
   const text = [`${c.title} — pedido #${code}`, '', c.lead, '', ...textLines, ...(textLines.length ? [''] : []), `Seus pedidos: ${accountUrl}`].join('\n');
