@@ -16,6 +16,13 @@
     overflow-x: clip;
   }
 
+  /* Painel aberto (classe posta pela AdminPage): a área que aparece ao puxar a tela para atualizar
+     fica na cor da borda de cima do painel, em vez de branca. */
+  html.admin-root,
+  html.admin-root body {
+    background-color: #372904;
+  }
+
   ::selection {
     @apply bg-accent text-black;
   }
