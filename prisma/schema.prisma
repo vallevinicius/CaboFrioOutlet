@@ -71,6 +71,8 @@ model Order {
   shippingCity    String?
   shippingState   String?
   status          String      @default("pendente")
+  /// Código de rastreio (Correios/Jadlog), preenchido no painel ao marcar "enviado".
+  trackingCode    String?     @db.VarChar(40)
   paymentId       String?
   paymentMethod   String?
   paymentStatus   String?
