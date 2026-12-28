@@ -16,7 +16,7 @@ O Vinicius quer avisos por e-mail quando uma compra é fechada e quando o pedido
 
 | E-mail | Para | Quando |
 |---|---|---|
-| Nova venda paga | loja (`Settings.contactEmail`; vazio → `ADMIN_EMAIL`) | na mesma transição pendente → confirmado que já dispara o e-mail do cliente |
+| Nova venda paga | loja (`Settings.notificationEmail`; vazio → `contactEmail`; ver ajuste abaixo) | na mesma transição pendente → confirmado que já dispara o e-mail do cliente |
 | Pedido enviado | cliente | no painel, status muda para `enviado`; traz o código de rastreio, se houver |
 | Pedido entregue | cliente | status muda para `entregue`; agradecimento, link da loja e, se houver Place ID, link para avaliar no Google |
 | Pedido cancelado | cliente | status muda para `cancelado` **no painel** |
@@ -48,6 +48,16 @@ E-mail de pagamento recusado, de carrinho abandonado e de Pix aguardando; WhatsA
 - Testes das regras de disparo:
   - só na mudança real;
   - respeita "avisar o cliente";
-  - `contactEmail` vazio usa `ADMIN_EMAIL`.
+  - e-mail dos avisos vazio usa o `contactEmail` (nunca o `ADMIN_EMAIL`).
 - Testes da rota de status com `trackingCode` (validação).
 - Ponta a ponta com servidor real e banco descartável, com a Resend simulada por um servidor local que registra o que chegaria. Nenhum e-mail real é enviado.
+
+## Ajuste depois da prévia (2026-12-28)
+
+Pedido do Vinicius ao ver os e-mails:
+
+- **E-mail próprio para os avisos da loja:** campo `Settings.notificationEmail` em Configurações ("E-mail que recebe os avisos da loja"). Fica fora da API pública (`GET /api/settings/private`). Vazio → `contactEmail`. O `ADMIN_EMAIL` deixa de ser usado como reserva, porque o e-mail da conta de admin não é o que deve receber os avisos.
+- **Visual único** (`services/email-layout.ts`):
+  - topo branco com o logo (o logo é preto e sumiria na faixa azul-marinho) e linha amarela;
+  - telefone formatado com link do WhatsApp;
+  - e-mail de atacado no mesmo padrão dos outros.

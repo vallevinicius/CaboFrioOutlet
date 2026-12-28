@@ -13,7 +13,7 @@ O site manda estes e-mails:
 | Pedido cancelado | cliente | o pedido vai para "cancelado" no painel |
 | Novo pedido de atacado | loja | alguém envia o formulário de `/atacado` |
 
-O aviso para a loja vai para o e-mail de **Admin → Configurações → Contato**. Se esse campo estiver vazio, vai para o `ADMIN_EMAIL` da `.env`.
+Os avisos para a loja (venda paga e atacado) vão para **Admin → Configurações → "E-mail que recebe os avisos da loja"**. Esse e-mail não aparece no site. Se o campo estiver vazio, os avisos vão para o e-mail de contato. Nunca vão para o e-mail da conta de admin.
 
 Sem a Resend configurada, **nenhum** desses e-mails sai. O servidor só registra no log "Resend não configurado" e segue normalmente.
 
